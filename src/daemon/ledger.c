@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "common/log.h"
@@ -25,6 +26,40 @@ int ledger_open(const char *path)
     return 0;
 }
 
+/* search the whole file for key; the caller holds a flock */
+static void scan(int fd, const char *key, ledger_entry_t *out)
+{
+    memset(out, 0, sizeof *out);
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size == 0)
+        return;
+    char *buf = malloc((size_t)st.st_size + 1);
+    if (!buf)
+        return;
+    ssize_t got = pread(fd, buf, (size_t)st.st_size, 0);
+    if (got < 0)
+        got = 0;
+    buf[got] = '\0';
+    size_t kl = strlen(key);
+    for (char *line = buf; line && *line;) {
+        char *nl = strchr(line, '\n');
+        if (nl)
+            *nl = '\0';
+        if (strncmp(line, key, kl) == 0 && line[kl] == ' ') {
+            char stat_word[16], txn[40];
+            long long cents;
+            if (sscanf(line + kl + 1, "%15s %39s %lld", stat_word, txn, &cents) == 3) {
+                out->found = 1;
+                out->ok = strcmp(stat_word, "OK") == 0;
+                str_copy(out->txn, sizeof out->txn, txn);
+                out->cents = cents;
+            }
+        }
+        line = nl ? nl + 1 : NULL;
+    }
+    free(buf);
+}
+
 void ledger_lookup(const char *key, ledger_entry_t *out)
 {
     memset(out, 0, sizeof *out);
@@ -32,38 +67,30 @@ void ledger_lookup(const char *key, ledger_entry_t *out)
     if (fd < 0)
         return;
     flock(fd, LOCK_SH);
-    FILE *f = fdopen(fd, "r");
-    if (!f) {
-        close(fd);
-        return;
-    }
-    char line[200];
-    size_t kl = strlen(key);
-    while (fgets(line, sizeof line, f)) {
-        if (strncmp(line, key, kl) != 0 || line[kl] != ' ')
-            continue;
-        char st[16], txn[40];
-        long long cents;
-        if (sscanf(line + kl + 1, "%15s %39s %lld", st, txn, &cents) == 3) {
-            out->found = 1;
-            out->ok = strcmp(st, "OK") == 0;
-            str_copy(out->txn, sizeof out->txn, txn);
-            out->cents = cents;
-        }
-    }
-    fclose(f);
+    scan(fd, key, out);
+    close(fd);
 }
 
-int ledger_record(const char *key, int ok, const char *txn, long long cents)
+void ledger_commit(const char *key, int ok, const char *txn, long long cents, ledger_entry_t *out, int *inserted)
 {
+    *inserted = 0;
+    memset(out, 0, sizeof *out);
     if (g_fd < 0)
-        return -1;
-    char line[200];
-    int n = snprintf(line, sizeof line, "%s %s %s %lld\n", key, ok ? "OK" : "DECLINED", txn, cents);
-    flock(g_fd, LOCK_EX);
-    int rc = write_full(g_fd, line, (size_t)n);
-    if (rc == 0)
-        fdatasync(g_fd);
+        return;
+    while (flock(g_fd, LOCK_EX) < 0 && errno == EINTR)
+        ;
+    scan(g_fd, key, out);
+    if (!out->found) {
+        char line[200];
+        int n = snprintf(line, sizeof line, "%s %s %s %lld\n", key, ok ? "OK" : "DECLINED", txn, cents);
+        if (write_full(g_fd, line, (size_t)n) == 0) {
+            fdatasync(g_fd);
+            out->found = 1;
+            out->ok = ok;
+            str_copy(out->txn, sizeof out->txn, txn);
+            out->cents = cents;
+            *inserted = 1;
+        }
+    }
     flock(g_fd, LOCK_UN);
-    return rc;
 }

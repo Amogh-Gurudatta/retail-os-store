@@ -38,6 +38,10 @@ case "${1:-}" in
   start) start ;;
   stop) stop ;;
   status) root_sql -e 'select count(*) as products from retail.products' ;;
-  reset) start; load; echo "database reset to seed data" ;;
+  reset)
+    if [ -f "$RUN/stored.pid" ] && kill -0 "$(cat "$RUN/stored.pid" 2>/dev/null)" 2>/dev/null; then
+      echo "stored is running: stop it first (scripts/stop.sh), then reset" >&2; exit 1; fi
+    start; load; rm -f "$ROOT"/data/wal.log "$ROOT"/data/gateway_ledger.log "$ROOT"/data/audit.log "$ROOT"/data/reports/*
+    echo "database and journals reset to seed state" ;;
   *) echo "usage: $0 init|start|stop|status|reset"; exit 1 ;;
 esac

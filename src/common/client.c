@@ -53,25 +53,22 @@ int client_connect_tcp(const char *host, int port)
     return fd;
 }
 
-int client_call(int fd, reply_t *rep, const char *op, ...)
+int client_call_arr(int fd, reply_t *rep, const char *op, int n, const char **keys, const char **vals)
 {
-    char req[8192];
-    size_t n = (size_t)snprintf(req, sizeof req, "%s", op);
-    va_list ap;
-    va_start(ap, op);
-    const char *k;
-    while ((k = va_arg(ap, const char *)) != NULL) {
-        const char *v = va_arg(ap, const char *);
-        if (!v)
-            v = "";
-        if (n + strlen(k) + strlen(v) * 3 + 8 >= sizeof req)
-            break;
-        n += (size_t)snprintf(req + n, sizeof req - n, " %s=", k);
-        n += pct_encode(v, req + n, sizeof req - n);
+    size_t cap = 256 + strlen(op);
+    for (int i = 0; i < n; i++)
+        cap += strlen(keys[i]) + strlen(vals[i]) * 3 + 8;
+    char *req = malloc(cap);
+    if (!req)
+        return -1;
+    size_t len = (size_t)snprintf(req, cap, "%s", op);
+    for (int i = 0; i < n; i++) {
+        len += (size_t)snprintf(req + len, cap - len, " %s=", keys[i]);
+        len += pct_encode(vals[i], req + len, cap - len);
     }
-    va_end(ap);
-
-    if (frame_send(fd, req, n) != 0)
+    int rc = frame_send(fd, req, len);
+    free(req);
+    if (rc != 0)
         return -1;
     char *payload;
     if (frame_recv(fd, &payload, NULL) != 0)
@@ -81,4 +78,21 @@ int client_call(int fd, reply_t *rep, const char *op, ...)
         return -1;
     }
     return 0;
+}
+
+int client_call(int fd, reply_t *rep, const char *op, ...)
+{
+    const char *keys[REQ_MAX_ARGS], *vals[REQ_MAX_ARGS];
+    int n = 0;
+    va_list ap;
+    va_start(ap, op);
+    const char *k;
+    while (n < REQ_MAX_ARGS && (k = va_arg(ap, const char *)) != NULL) {
+        const char *v = va_arg(ap, const char *);
+        keys[n] = k;
+        vals[n] = v ? v : "";
+        n++;
+    }
+    va_end(ap);
+    return client_call_arr(fd, rep, op, n, keys, vals);
 }

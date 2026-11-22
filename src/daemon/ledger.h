@@ -16,6 +16,12 @@ typedef struct {
 
 int ledger_open(const char *path);
 void ledger_lookup(const char *key, ledger_entry_t *out);
-int ledger_record(const char *key, int ok, const char *txn, long long cents);
+/*
+ * Atomic lookup-or-insert under an exclusive flock: if the key is already
+ * recorded (possibly by another gateway process) that entry is returned and
+ * *inserted is 0; otherwise the given outcome is appended durably and
+ * returned with *inserted = 1.
+ */
+void ledger_commit(const char *key, int ok, const char *txn, long long cents, ledger_entry_t *out, int *inserted);
 
 #endif

@@ -19,6 +19,8 @@ CGIS    := $(addprefix $(BIN)/cgi/,login.cgi catalog.cgi cart.cgi checkout.cgi a
 
 all: $(DAEMONS) $(TOOLS) $(CGIS)
 
+core: $(DAEMONS) $(TOOLS)
+
 $(BUILD)/%.o: src/%.c $(wildcard src/*/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -30,11 +32,11 @@ $(BIN)/stored: $(BUILD)/daemon/main.o $(BUILD)/libcore.a
 	@mkdir -p $(BIN)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/payment_worker: $(BUILD)/workers/payment_worker.o $(BUILD)/libcore.a
+$(BIN)/payment_worker: $(BUILD)/workers/payment_worker.o $(BUILD)/workers/worker_common.o $(BUILD)/libcore.a
 	@mkdir -p $(BIN)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
-$(BIN)/fulfilment_worker: $(BUILD)/workers/fulfilment_worker.o $(BUILD)/libcore.a
+$(BIN)/fulfilment_worker: $(BUILD)/workers/fulfilment_worker.o $(BUILD)/workers/worker_common.o $(BUILD)/libcore.a
 	@mkdir -p $(BIN)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
@@ -56,4 +58,4 @@ test: all
 clean:
 	rm -rf $(BUILD) $(BIN)
 
-.PHONY: all test clean
+.PHONY: all core test clean

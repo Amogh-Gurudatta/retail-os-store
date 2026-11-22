@@ -101,7 +101,7 @@ static int run(db_t *db, const char *fmt, va_list ap)
     size_t n;
     char *sql = build_sql(db->my, fmt, ap, &n);
     int rc = mysql_real_query(db->my, sql, (unsigned long)n);
-    if (rc != 0 && !db_retryable(db))
+    if (rc != 0 && !db_retryable(db) && mysql_errno(db->my) != ER_DUP_ENTRY)
         LOGE("sql failed (%d): %s | %.200s", mysql_errno(db->my), mysql_error(db->my), sql);
     free(sql);
     return rc;
