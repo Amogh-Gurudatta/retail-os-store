@@ -26,7 +26,16 @@ static const char *g_host = "127.0.0.1", *g_sock = NULL;
 static int g_port = 9090, g_clients = 300, g_stock = 50, g_readers = 4, g_qty = 1;
 static int g_pid_product;
 static int g_fail_pct = 0, g_timeout_pct = 0, g_delay_ms = 5;
-static pthread_barrier_t g_barrier;
+/* start gate: every thread that started reports ready, then waits for go. A thread that fails to
+ * start cannot wedge the others (a pthread barrier would wait for it forever). */
+static _Atomic int g_ready, g_go;
+
+static void gate_wait(void)
+{
+    atomic_fetch_add(&g_ready, 1);
+    for (int i = 0; i < 120000 && !atomic_load(&g_go); i++)
+        sleep_ms(1);
+}
 static _Atomic int g_done;
 
 static _Atomic int c_reserved, c_denied, c_ordered, c_errors, c_dirty, c_reads;
@@ -60,7 +69,7 @@ static void *client_thread(void *arg)
             reply_free(&rep);
         ready = login(fd, user, "loadtest1", token, sizeof token) == 0;
     }
-    pthread_barrier_wait(&g_barrier);              /* everyone fires together */
+    gate_wait();                                   /* everyone fires together */
     if (!ready) {
         atomic_fetch_add(&c_errors, 1);
         if (fd >= 0)
@@ -106,12 +115,12 @@ static void *reader_thread(void *arg)
     (void)arg;
     int fd = dial();
     if (fd < 0) {
-        pthread_barrier_wait(&g_barrier);
+        gate_wait();
         return NULL;
     }
     char pidbuf[16];
     snprintf(pidbuf, sizeof pidbuf, "%d", g_pid_product);
-    pthread_barrier_wait(&g_barrier);
+    gate_wait();
     long long prev = g_stock;
     reply_t rep;
     while (!g_done) {
@@ -224,20 +233,32 @@ int main(int argc, char **argv)
     printf("registering and logging in %d clients...\n", g_clients);
 
     int total = g_clients + g_readers;
-    pthread_barrier_init(&g_barrier, NULL, (unsigned)total + 1);
     pthread_t *th = calloc((size_t)total, sizeof *th);
     pthread_attr_t at;
     pthread_attr_init(&at);
     pthread_attr_setstacksize(&at, 256 * 1024);
+    char *started = calloc((size_t)total, 1);
+    int nstarted = 0;
     for (int i = 0; i < g_clients; i++)
-        pthread_create(&th[i], &at, client_thread, (void *)(long)i);
+        if (pthread_create(&th[i], &at, client_thread, (void *)(long)i) == 0) {
+            started[i] = 1;
+            nstarted++;
+        }
     for (int i = 0; i < g_readers; i++)
-        pthread_create(&th[g_clients + i], &at, reader_thread, NULL);
+        if (pthread_create(&th[g_clients + i], &at, reader_thread, NULL) == 0) {
+            started[g_clients + i] = 1;
+            nstarted++;
+        }
+    if (nstarted < total)
+        fprintf(stderr, "warning: only %d of %d threads started\n", nstarted, total);
 
-    pthread_barrier_wait(&g_barrier);               /* all clients are logged in: go */
+    for (int i = 0; i < 120000 && atomic_load(&g_ready) < nstarted; i++)
+        sleep_ms(1);                                /* wait until every started thread is logged in */
+    atomic_store(&g_go, 1);
     double t0 = now_s();
     for (int i = 0; i < g_clients; i++)
-        pthread_join(th[i], NULL);
+        if (started[i])
+            pthread_join(th[i], NULL);
     double burst = now_s() - t0;
 
     printf("burst finished in %.2fs; waiting for the payment pipeline to settle...\n", burst);
@@ -258,7 +279,8 @@ int main(int argc, char **argv)
     }
     g_done = 1;
     for (int i = 0; i < g_readers; i++)
-        pthread_join(th[g_clients + i], NULL);
+        if (started[g_clients + i])
+            pthread_join(th[g_clients + i], NULL);
 
     long long db_stock = 0, sold = 0, violations = 0, shm_reserved = 0, leaked = 0;
     int product_ok = 1;
@@ -318,7 +340,6 @@ int main(int argc, char **argv)
     printf("verdict                  : %s\n", pass ? "PASS - no overselling, no lost updates, no dirty reads"
                                                   : "FAIL - consistency violated");
     printf("====================================================\n");
-    pthread_barrier_destroy(&g_barrier);
     free(th);
     return pass ? 0 : 1;
 }

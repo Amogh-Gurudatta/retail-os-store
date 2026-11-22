@@ -31,6 +31,7 @@ jobs:
       - name: Database
         run: scripts/db.sh init
       - name: Integration tests, including kill -9 crash recovery
+        timeout-minutes: 10
         run: tests/run_tests.sh --full
       - name: Web layer through Apache
         run: |
@@ -41,11 +42,12 @@ jobs:
           curl -s -c jar -o /dev/null -d 'action=login&username=alice&password=alice123' http://127.0.0.1:8080/cgi-bin/login.cgi
           curl -s -b jar http://127.0.0.1:8080/cgi-bin/catalog.cgi | grep -q 'customer</span> alice'
           scripts/apache.sh stop; scripts/stored.sh stop
-      - name: Logs on failure
-        if: failure()
+      - name: Diagnostics
+        if: failure() || cancelled()
         run: |
-          tail -n 60 run/stored.log run/httpd-error.log run/mysqld.log 2>/dev/null || true
-          tail -n 30 data/audit.log 2>/dev/null || true
+          ps -eo pid,stat,wchan:28,etime,cmd | grep -E "run_tests|stress|storectl|loadgen|bin/stored|payment|fulfil|gateway|mariadbd|apache2" | grep -v grep || true
+          tail -n 80 run/stored.log run/mysqld.log run/httpd-error.log 2>/dev/null || true
+          tail -n 20 data/audit.log 2>/dev/null || true
 
   sanitizers:
     name: ${{ matrix.san }} sanitizer
@@ -64,12 +66,19 @@ jobs:
       - name: Database
         run: scripts/db.sh init
       - name: Integration tests under the sanitizer
+        timeout-minutes: 10
         env:
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: print_stacktrace=1
         run: tests/run_tests.sh
       - name: Fail if a sanitizer reported anything
         run: "! grep -hE 'AddressSanitizer|runtime error' run/stored.log"
+      - name: Diagnostics
+        if: failure() || cancelled()
+        run: |
+          ps -eo pid,stat,wchan:28,etime,cmd | grep -E "run_tests|stress|storectl|loadgen|bin/stored|payment|fulfil|gateway|mariadbd|apache2" | grep -v grep || true
+          tail -n 80 run/stored.log run/mysqld.log run/httpd-error.log 2>/dev/null || true
+          tail -n 20 data/audit.log 2>/dev/null || true
 
   stress:
     name: Concurrency stress and fault injection
@@ -82,10 +91,15 @@ jobs:
       - run: make -j"$(nproc)"
       - run: scripts/db.sh init && scripts/stored.sh start
       - name: Randomised flash sales, CPU starvation, kill -9 chaos
+        timeout-minutes: 12
         run: tests/stress.sh 8
-      - name: Logs on failure
-        if: failure()
-        run: tail -n 60 run/stored.log || true
+      - name: Diagnostics
+        if: failure() || cancelled()
+        run: |
+          ps -eo pid,stat,wchan:28,etime,cmd | grep -E "run_tests|stress|storectl|loadgen|bin/stored|payment|fulfil|gateway|mariadbd|apache2" | grep -v grep || true
+          tail -n 80 run/stored.log run/mysqld.log run/httpd-error.log 2>/dev/null || true
+          tail -n 20 data/audit.log 2>/dev/null || true
+
 
   distros:
     name: ${{ matrix.image }}

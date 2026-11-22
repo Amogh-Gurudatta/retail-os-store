@@ -115,7 +115,8 @@ for f in data/reports/sales-*.csv; do [ "$(md5sum < "$f")" = "$ref" ] || bad_fil
 [ $bad_files = 0 ] && ok "8 concurrent exports produce identical, untorn files" || bad "torn report files" "$bad_files differ"
 expect "report download goes through the daemon" "sku,name,units" $ADMIN REPORT_FETCH name=sales-latest.csv
 expect "path traversal in report name refused" "404"          $ADMIN REPORT_FETCH name=../../etc/passwd
-out=$(bin/stored --conf conf/store.conf 2>&1); [[ $out == *"already running"* ]] && ok "second daemon refused by the pidfile lock" || bad "single instance" "$out"
+# bounded: if the first daemon had died, a second one would start and run forever
+out=$(timeout 10 bin/stored --conf conf/store.conf 2>&1); [[ $out == *"already running"* ]] && ok "second daemon refused by the pidfile lock" || bad "single instance" "$out"
 
 section "process supervision and signals"
 w=$(pgrep -f 'bin/stored --conf' | sed -n 3p); kill -9 "$w"; sleep 1
