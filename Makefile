@@ -10,7 +10,7 @@ BUILD := build
 BIN   := bin
 
 COMMON  := $(addprefix $(BUILD)/common/,util.o log.o protocol.o rbac.o client.o)
-CORE    := $(addprefix $(BUILD)/daemon/,db.o wal.o audit.o inventory.o auth.o orders.o reports.o handler.o)
+CORE    := $(addprefix $(BUILD)/daemon/,config.o db.o wal.o ledger.o audit.o inventory.o auth.o orders.o pipeline.o reports.o handler.o)
 CGILIB  := $(BUILD)/cgi/cgi.o
 
 DAEMONS := $(BIN)/stored $(BIN)/payment_worker $(BIN)/fulfilment_worker $(BIN)/gateway
