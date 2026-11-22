@@ -11,6 +11,7 @@
  * Exit status 0 = every invariant held, 1 = violation detected.
  */
 #include <pthread.h>
+#include <signal.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +27,7 @@ static int g_port = 9090, g_clients = 300, g_stock = 50, g_readers = 4, g_qty = 
 static int g_pid_product;
 static int g_fail_pct = 0, g_timeout_pct = 0, g_delay_ms = 5;
 static pthread_barrier_t g_barrier;
-static volatile int g_done;
+static _Atomic int g_done;
 
 static _Atomic int c_reserved, c_denied, c_ordered, c_errors, c_dirty, c_reads;
 
@@ -92,6 +93,8 @@ static void *client_thread(void *arg)
             atomic_fetch_add(&c_errors, 1);
         }
     }
+    if (client_call(fd, &rep, "LOGOUT", "token", token, NULL) == 0)
+        reply_free(&rep);
     close(fd);
     return NULL;
 }
@@ -131,6 +134,25 @@ static void *reader_thread(void *arg)
     return NULL;
 }
 
+static char g_atok[40];
+static int g_admin = -1;
+
+/* admin call that survives the daemon killing the worker we are connected to */
+static int admin_call(reply_t *rep, const char *op, const char *k1, const char *v1)
+{
+    for (int attempt = 0; attempt < 5; attempt++) {
+        if (g_admin >= 0 && client_call(g_admin, rep, op, "token", g_atok, k1, v1, NULL) == 0)
+            return 0;
+        if (g_admin >= 0)
+            close(g_admin);
+        g_admin = dial();
+        if (g_admin >= 0)
+            login(g_admin, "admin", "admin123", g_atok, sizeof g_atok);
+        sleep_ms(100);
+    }
+    return -1;
+}
+
 static double now_s(void)
 {
     struct timespec ts;
@@ -140,6 +162,7 @@ static double now_s(void)
 
 int main(int argc, char **argv)
 {
+    signal(SIGPIPE, SIG_IGN);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-H") && i + 1 < argc) g_host = argv[++i];
         else if (!strcmp(argv[i], "-p") && i + 1 < argc) g_port = atoi(argv[++i]);
@@ -186,7 +209,7 @@ int main(int argc, char **argv)
     }
 
     char sku[32], stockbuf[16];
-    snprintf(sku, sizeof sku, "FLASH-%ld", (long)time(NULL));
+    snprintf(sku, sizeof sku, "FLASH-%ld-%d", (long)time(NULL), (int)getpid());
     snprintf(stockbuf, sizeof stockbuf, "%d", g_stock);
     if (client_call(admin, &rep, "PRODUCT_ADD", "token", atok, "sku", sku, "name", "Flash Sale Item", "price_cents",
                     "9900", "stock", stockbuf, "low_threshold", "0", "category", "flash", NULL) != 0 || !rep.ok) {
@@ -218,10 +241,12 @@ int main(int argc, char **argv)
     double burst = now_s() - t0;
 
     printf("burst finished in %.2fs; waiting for the payment pipeline to settle...\n", burst);
+    g_admin = admin;
+    str_copy(g_atok, sizeof g_atok, atok);
     long long inflight = 1;
     for (int tries = 0; tries < 240 && inflight > 0; tries++) {
         sleep_ms(250);
-        if (client_call(admin, &rep, "INVARIANTS", "token", atok, NULL) == 0 && rep.ok) {
+        if (admin_call(&rep, "INVARIANTS", NULL, NULL) == 0 && rep.ok) {
             for (int r = 0; r < rep.nrows; r++) {
                 char kind[16];
                 row_get(rep.rows[r], "kind", kind, sizeof kind);
@@ -238,7 +263,7 @@ int main(int argc, char **argv)
     long long db_stock = 0, sold = 0, violations = 0, shm_reserved = 0;
     int product_ok = 1;
     char why[160] = "";
-    if (client_call(admin, &rep, "INVARIANTS", "token", atok, NULL) == 0 && rep.ok) {
+    if (admin_call(&rep, "INVARIANTS", NULL, NULL) == 0 && rep.ok) {
         for (int r = 0; r < rep.nrows; r++) {
             char kind[16];
             row_get(rep.rows[r], "kind", kind, sizeof kind);

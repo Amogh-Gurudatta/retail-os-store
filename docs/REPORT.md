@@ -50,7 +50,7 @@ Full code pointers are in [CONCEPTS.md](CONCEPTS.md).
 
 ## 5. Output and screenshots
 
-Screenshots in [screenshots/](screenshots/): catalogue, cart, order tracking, admin inventory, admin orders, reports, system/consistency audit, and the access-denied view for a customer. Terminal output in [outputs/](outputs/): RBAC demo, race demo, deadlock demo, crash-recovery demo, and the full test run (51 checks passing, also clean under AddressSanitizer and UBSan).
+Screenshots in [screenshots/](screenshots/): catalogue, cart, order tracking, admin inventory, admin orders, reports, system/consistency audit, and the access-denied view for a customer. Terminal output in [outputs/](outputs/): RBAC demo, race demo, deadlock demo, crash-recovery demo, and the full test run (50+ checks passing, also clean under AddressSanitizer and UBSan), plus the stress and fault-injection run in `tests/stress.sh`.
 
 ## 6. Challenges faced and how they were solved
 
@@ -61,7 +61,8 @@ Screenshots in [screenshots/](screenshots/): catalogue, cart, order tracking, ad
 5. **A crashed worker must not freeze the store.** Plain process-shared mutexes stay locked forever when the owner dies. Fix: robust mutexes with `EOWNERDEAD` recovery, and a self-healing seqlock for the case where a writer died mid-update.
 6. **Making races reproducible.** Real races are rare on a fast machine. The unsafe path widens the check-then-act window with a 100 µs delay, so the failure appears reliably in a demo; the safe path has no such delay.
 7. **Stale state across database resets.** Reusing order ids against an old ledger replayed an unrelated payment. Fix: amount verification in the gateway and a reset script that clears the journals.
-8. **Keeping the OS concepts visible.** Delegating everything to SQL would hide them, so hot stock state is held in shared memory under explicit locks, with MariaDB as the durable source of truth that shared memory is rebuilt from.
+8. **Session table exhaustion.** Repeated stress runs logged in thousands of clients without logging out; the fixed-size session table filled and nobody, admin included, could log in. Fix: a per-user session cap and least-recently-used eviction.
+9. **Keeping the OS concepts visible.** Delegating everything to SQL would hide them, so hot stock state is held in shared memory under explicit locks, with MariaDB as the durable source of truth that shared memory is rebuilt from.
 
 ## 7. Conclusion
 

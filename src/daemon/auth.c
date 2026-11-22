@@ -11,6 +11,7 @@
 #include "daemon/inventory.h"
 
 #define SESSION_TTL_MS (2LL * 60 * 60 * 1000)
+#define MAX_SESSIONS_PER_USER 8
 
 int auth_valid_username(const char *u)
 {
@@ -89,15 +90,30 @@ int auth_login(db_t *db, const char *user, const char *pass, char *token_out, id
     char tok[33];
     rand_hex(tok, 16);
     plock(&g_shm->sess_mu);
-    session_t *slot = NULL;
+    session_t *slot = NULL, *oldest = NULL, *user_oldest = NULL;
+    int user_count = 0;
     long long now = mono_ms();
     for (int i = 0; i < MAX_SESSIONS; i++) {
         session_t *s = &g_shm->sessions[i];
         if (!s->used || s->expires_ms <= now) {
-            slot = s;
-            break;
+            if (!slot)
+                slot = s;
+            continue;
+        }
+        if (!oldest || s->expires_ms < oldest->expires_ms)
+            oldest = s;
+        if (s->user_id == uid) {
+            user_count++;
+            if (!user_oldest || s->expires_ms < user_oldest->expires_ms)
+                user_oldest = s;
         }
     }
+    /* A user may hold a bounded number of sessions, and a full table evicts the
+     * least recently used one, so repeated logins can never lock everyone out. */
+    if (user_count >= MAX_SESSIONS_PER_USER && user_oldest)
+        slot = user_oldest;
+    else if (!slot)
+        slot = oldest;
     if (slot) {
         slot->used = 1;
         str_copy(slot->token, sizeof slot->token, tok);

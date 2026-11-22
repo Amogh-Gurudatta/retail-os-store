@@ -126,6 +126,9 @@ sed -i 's/^pay_delay_ms *=.*/pay_delay_ms = 33/' conf/store.conf; kill -HUP "$(c
 sed -i 's/^pay_delay_ms *=.*/pay_delay_ms = 20/' conf/store.conf; kill -HUP "$(cat run/stored.pid)"
 kill -USR1 "$(cat run/stored.pid)"; sleep 0.3; grep -q "stats: requests" run/stored.log && ok "SIGUSR1 dumps statistics" || bad "SIGUSR1"
 
+section "lock recovery (fault injection)"
+out=$(bin/test_robust 2>&1); [[ $out == *"recovery OK"* ]] && ok "dead lock owner and stuck seqlock are recovered" || bad "robust lock recovery" "$(echo "$out" | grep FAIL)"
+
 section "whole-store audit"
 for _ in $(seq 1 60); do [ "$($ADMIN INVARIANTS | grep summary | sed 's/.*inflight_units=\([0-9]*\).*/\1/')" = "0" ] && break; sleep 0.3; done
 out=$($ADMIN INVARIANTS | grep summary)

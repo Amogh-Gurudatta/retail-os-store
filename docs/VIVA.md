@@ -80,6 +80,8 @@ Short answers grounded in this code. For each, the file to open is in brackets. 
 
 **How do you guarantee you never charge twice?** The key `pay-<order id>`. The gateway's lookup-then-append is atomic under an exclusive lock, so even concurrent attempts record one outcome, and a retry replays it.
 
+**How did you test for concurrency bugs?** Layered, see DESIGN.md section 5: sanitizers, randomised flash sales, CPU-starved runs, `kill -9` of workers mid-load, and a deterministic fault-injection test for dead lock owners. ThreadSanitizer cannot see cross-process races on shared memory, so I relied on stress plus an invariant auditor, with `unsafe_mode` as a negative control showing the checks can fail.
+
 **What bug did the tests find?** An early gateway checked the ledger and appended in two separate steps; two payment workers racing on the same order both charged. Fixed with `ledger_commit()`. Another: a stale `pollfd` entry caused newly accepted sockets to be read prematurely and dropped.
 
 ## Design questions

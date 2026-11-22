@@ -52,7 +52,15 @@ $(BIN)/cgi/%.cgi: $(BUILD)/cgi/%.o $(CGILIB) $(BUILD)/libcore.a
 	@mkdir -p $(BIN)/cgi
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
-test: all
+$(BIN)/test_robust: $(BUILD)/tests/test_robust.o $(BUILD)/libcore.a
+	@mkdir -p $(BIN)
+	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
+
+$(BUILD)/tests/%.o: tests/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+test: all $(BIN)/test_robust
 	bash tests/run_tests.sh
 
 clean:

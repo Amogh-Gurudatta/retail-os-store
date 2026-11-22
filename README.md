@@ -48,7 +48,8 @@ demo/demo_rbac.sh       roles and denials
 demo/demo_race.sh       flash sale: safe vs unsafe (overselling, dirty reads)
 demo/demo_deadlock.sh   ordered locking vs cart-order locking
 demo/demo_crash.sh      kill -9 during payments, recovery, audit
-tests/run_tests.sh      51 integration checks (add --full for the crash scenario)
+tests/run_tests.sh      50+ integration checks (add --full for the crash scenario)
+tests/stress.sh         randomised flash sales, CPU starvation, kill -9 chaos, lock-recovery fault injection
 bin/loadgen -n 1000 -S 50     your own flash sale
 bin/auditor                   invariant audit of the whole store
 ```

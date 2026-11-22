@@ -106,7 +106,25 @@ The master blocks signals and waits in `sigsuspend()`. `SIGCHLD` triggers `waitp
 **D14. Authentication details.**
 Passwords are SHA-512 crypt with a per-user random salt (`crypt_r`), compared in constant time. Session tokens are 128 random bits from `getrandom()`, kept in shared memory with a sliding 2-hour expiry; the cookie is `HttpOnly; SameSite=Strict`. All SQL values go through `mysql_real_escape_string`; HTML output is escaped.
 
-## 5. Known limitations
+## 5. How concurrency was verified
+
+The races in this system are between *processes* touching shared memory, which per-process race detectors cannot see (ThreadSanitizer only understands threads inside one process; Valgrind/Helgrind is not installed here). So the evidence is layered:
+
+| Check | What it shows |
+|---|---|
+| `tests/run_tests.sh` under AddressSanitizer and UBSan | no memory errors or undefined behaviour in daemon, workers, tools |
+| ThreadSanitizer on `loadgen` (the only multi-threaded program) | found one formal race (a plain `volatile` stop flag), fixed with an atomic |
+| `tests/stress.sh`: randomised flash sales | 37 runs with random clients/stock/quantity, zero oversell |
+| Same with the daemon pinned to one CPU and 6 busy loops | forces preemption inside critical sections; thousands of contended locks, zero timeouts, zero violations |
+| `kill -9` of a random worker every ~120 ms during sales | service keeps running, no oversell, robust mutex recovery fired for real (`lock_recovered`) |
+| `tests/test_robust.c` | deterministic fault injection: owner dies holding a product mutex with the seqlock odd; verifies EOWNERDEAD recovery and seqlock healing |
+| `unsafe_mode` | negative control: the same harness reports violations when locking is removed, so the checks can fail |
+
+Bug found this way: the session table (2048 slots) was only freed by logout or 2-hour expiry, so a few thousand logins locked everyone out, admin included. Fixed with a per-user session cap (8) and eviction of the least recently used session when the table is full.
+
+Not covered: the model is tested, not formally verified; stress testing cannot prove absence of races, only show none under heavy, adversarial scheduling.
+
+## 6. Known limitations
 
 - Single machine. There is no TLS on the Apache listener (add `mod_ssl` for deployment).
 - A worker that dies halfway through a reservation can leave a few units reserved until the next `RECONCILE` or restart.
