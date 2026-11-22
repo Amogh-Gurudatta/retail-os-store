@@ -87,6 +87,6 @@ Short answers grounded in this code. For each, the file to open is in brackets. 
 ## Design questions
 **What would you change for production?** TLS on Apache, a real payment provider SDK, move sessions to a shared store for multiple hosts, a proper job queue instead of the sweep, and a replicated database.
 
-**What are the limits?** One host, 1023 products in the shared table, advisory locks only, and a worker dying mid-reservation can strand a few units until `RECONCILE`.
+**What are the limits?** One host, 1023 products in the shared table, advisory locks only, and a worker dying mid-reservation can strand a few units (the safe direction); the auditor reports them separately from oversell risks and `RECONCILE` repairs them.
 
 **Why is "unsafe mode" in the product at all?** To make the consequences of missing synchronisation observable, for the demo and for the tests, which assert that the audit fails when locks are removed.

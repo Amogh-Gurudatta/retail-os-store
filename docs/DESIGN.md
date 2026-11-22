@@ -127,7 +127,7 @@ Not covered: the model is tested, not formally verified; stress testing cannot p
 ## 6. Known limitations
 
 - Single machine. There is no TLS on the Apache listener (add `mod_ssl` for deployment).
-- A worker that dies halfway through a reservation can leave a few units reserved until the next `RECONCILE` or restart.
+- A worker that dies halfway through a reservation can strand a few reserved units. This is the safe direction (stock is held back, never oversold). The auditor reports it as `stranded-reservation`, separately from the dangerous opposite case (`reserved-deficit`), and `RECONCILE` or a restart repairs it. `tests/run_tests.sh` and `tests/stress.sh` both exercise the detect-and-repair path.
 - `RECONCILE` refuses to run while orders are in flight, because stock changes would race with the rebuild.
 - Product ids are limited to 1023 by the shared table size.
 - Advisory locking only protects against cooperating processes.

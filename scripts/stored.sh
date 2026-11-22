@@ -11,8 +11,12 @@ case "${1:-}" in
     scripts/db.sh start >/dev/null
     mkdir -p run data
     ulimit -n 65536 2>/dev/null || true
+    rm -f run/stored.sock run/stored.pid     # leftovers from a crash (kill -9) must not look like a live daemon
     nohup bin/stored --conf conf/store.conf "$@" >>run/stored.log 2>&1 &
-    for _ in $(seq 1 40); do [ -S run/stored.sock ] && alive && { echo "stored up (pid $(cat $PIDF))"; exit 0; }; sleep 0.25; done
+    for _ in $(seq 1 80); do
+      alive && bin/storectl PING >/dev/null 2>&1 && { echo "stored up (pid $(cat $PIDF))"; exit 0; }
+      sleep 0.25
+    done
     echo "stored failed to start, see run/stored.log" >&2; tail -5 run/stored.log >&2; exit 1 ;;
   stop)
     alive || { echo "stored not running"; exit 0; }

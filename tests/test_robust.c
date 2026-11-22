@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -15,11 +16,15 @@
 static int failures;
 #define CHECK(c, msg) do { if (c) printf("  pass  %s\n", msg); else { printf("  FAIL  %s\n", msg); failures++; } } while (0)
 
-int main(void)
+int main(int argc, char **argv)
 {
     log_init("robust", LL_ERROR);
     if (shm_attach() != 0)
         return 2;
+    if (argc > 1 && strcmp(argv[1], "strand") == 0) {
+        /* simulate a worker that died after reserving stock but before recording the hold */
+        return inv_reserve(1, 1) == 0 ? 0 : 1;
+    }
     const int pid = 1;
     product_t *p = &g_shm->products[pid];
     inv_snap_t before;

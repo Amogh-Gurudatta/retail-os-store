@@ -260,7 +260,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < g_readers; i++)
         pthread_join(th[g_clients + i], NULL);
 
-    long long db_stock = 0, sold = 0, violations = 0, shm_reserved = 0;
+    long long db_stock = 0, sold = 0, violations = 0, shm_reserved = 0, leaked = 0;
     int product_ok = 1;
     char why[160] = "";
     if (admin_call(&rep, "INVARIANTS", NULL, NULL) == 0 && rep.ok) {
@@ -273,6 +273,7 @@ int main(int argc, char **argv)
                 db_stock = row_int(rep.rows[r], "db_stock", 0);
                 sold = row_int(rep.rows[r], "sold", 0);
                 shm_reserved = row_int(rep.rows[r], "shm_reserved", 0);
+                leaked = row_int(rep.rows[r], "leaked", 0);
                 product_ok = (int)row_int(rep.rows[r], "ok", 1);
                 row_get(rep.rows[r], "why", why, sizeof why);
             }
@@ -311,6 +312,8 @@ int main(int argc, char **argv)
     printf("reader polls             : %d, inconsistent reads: %d%s\n", c_reads, c_dirty,
            readers_meaningful ? "" : "  (not judged: declines release stock)");
     printf("this product's audit     : %s %s\n", product_ok ? "ok" : "VIOLATION", why);
+    if (leaked)
+        printf("stranded reservations    : %lld (held back, never oversold; RECONCILE repairs)\n", leaked);
     printf("whole-store violations   : %lld   (counts leftovers from earlier unsafe runs)\n", violations);
     printf("verdict                  : %s\n", pass ? "PASS - no overselling, no lost updates, no dirty reads"
                                                   : "FAIL - consistency violated");

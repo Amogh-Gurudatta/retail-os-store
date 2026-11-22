@@ -129,6 +129,17 @@ kill -USR1 "$(cat run/stored.pid)"; sleep 0.3; grep -q "stats: requests" run/sto
 section "lock recovery (fault injection)"
 out=$(bin/test_robust 2>&1); [[ $out == *"recovery OK"* ]] && ok "dead lock owner and stuck seqlock are recovered" || bad "robust lock recovery" "$(echo "$out" | grep FAIL)"
 
+section "stranded reservations (worker killed mid-request)"
+for _ in $(seq 1 60); do [ "$($ADMIN INVARIANTS | grep summary | sed 's/.*inflight_units=\([0-9]*\).*/\1/')" = "0" ] && break; sleep 0.3; done
+row1() { $ADMIN INVARIANTS | grep -E '(^| )id=1 '; }   # product 1 only: earlier unsafe runs left other products damaged on purpose
+bin/test_robust strand
+r=$(row1)
+[[ $r == *"stranded-reservation(+1)"* ]] && ok "stranded unit is detected" || bad "stranded detection" "$r"
+[[ $r == *"ok=1"* ]] && ok "it is classed as safe (not an oversell risk)" || bad "classification" "$r"
+$ADMIN RECONCILE >/dev/null && ok "RECONCILE accepted while idle" || bad "RECONCILE"
+r=$(row1)
+[[ $r != *"stranded"* && $r == *"ok=1"* ]] && ok "product 1 is clean after RECONCILE" || bad "repair" "$r"
+
 section "whole-store audit"
 for _ in $(seq 1 60); do [ "$($ADMIN INVARIANTS | grep summary | sed 's/.*inflight_units=\([0-9]*\).*/\1/')" = "0" ] && break; sleep 0.3; done
 out=$($ADMIN INVARIANTS | grep summary)

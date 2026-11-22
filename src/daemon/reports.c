@@ -301,7 +301,7 @@ int report_invariants(db_t *db, resp_t *resp)
     }
     resp_ok(resp);
     int violations = 0;
-    long long inflight = 0;
+    long long inflight = 0, leaked = 0;
     MYSQL_ROW row;
     while ((row = mysql_fetch_row(r))) {
         int pid = atoi(row[0]);
@@ -324,10 +324,17 @@ int report_invariants(db_t *db, resp_t *resp)
             bad = 1;
             snprintf(why + strlen(why), sizeof why - strlen(why), "shm-stock-mismatch ");
         }
-        if (have && s.reserved != placed + holds) {
+        long long leak = 0;
+        if (have && s.reserved < placed + holds) {
+            /* promised units are not all reserved: this is the direction that can oversell */
             bad = 1;
-            snprintf(why + strlen(why), sizeof why - strlen(why), "reserved-mismatch ");
+            snprintf(why + strlen(why), sizeof why - strlen(why), "reserved-deficit(oversell-risk) ");
+        } else if (have && s.reserved > placed + holds) {
+            /* units held back by a worker that died mid-request: safe, repaired by RECONCILE */
+            leak = s.reserved - placed - holds;
+            snprintf(why + strlen(why), sizeof why - strlen(why), "stranded-reservation(+%lld) ", leak);
         }
+        leaked += leak;
         violations += bad;
         resp_row_begin(resp);
         resp_add_str(resp, "kind", "product");
@@ -341,6 +348,7 @@ int report_invariants(db_t *db, resp_t *resp)
         resp_add_int(resp, "shm_reserved", have ? s.reserved : -1);
         resp_add_int(resp, "holds", holds);
         resp_add_int(resp, "ok", !bad);
+        resp_add_int(resp, "leaked", leak);
         resp_add_str(resp, "why", why);
         resp_row_end(resp);
     }
@@ -349,6 +357,7 @@ int report_invariants(db_t *db, resp_t *resp)
     resp_add_str(resp, "kind", "summary");
     resp_add_int(resp, "violations", violations);
     resp_add_int(resp, "inflight_units", inflight);
+    resp_add_int(resp, "leaked_units", leaked);
     resp_row_end(resp);
     return violations;
 }

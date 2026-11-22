@@ -220,6 +220,6 @@ tests/         integration, stress and fault-injection tests        docs/    des
 
 - Single machine only. The Apache listener has no TLS; add `mod_ssl` or a reverse proxy for any real deployment.
 - Payments go to a simulated gateway process, not a real provider.
-- A worker that dies halfway through a reservation can strand a few units until the next `RECONCILE` or restart.
+- A worker killed halfway through a reservation can strand a few reserved units (held back, never oversold). The auditor flags them and `RECONCILE` or a restart repairs them.
 - Product ids are capped at 1,023 by the shared-memory table size.
 - File locks are advisory, so they only protect against cooperating processes.

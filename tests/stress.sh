@@ -27,7 +27,12 @@ for i in 1 2 3 4 5; do
   out=$(bin/loadgen -n 300 -S 40 -r 0 2>&1); wait $K 2>/dev/null
   verdict "$out" || { bad=$((bad+1)); echo "$out" | tail -9; }
 done
-sleep 3
+echo "   waiting for the pipeline to drain, then repairing any stranded reservations with RECONCILE"
+for _ in $(seq 1 100); do
+  [ "$(bin/storectl -u admin -P admin123 INVARIANTS | grep summary | sed 's/.*inflight_units=\([0-9]*\).*/\1/')" = "0" ] && break; sleep 0.3
+done
+bin/auditor -q -l >/dev/null || { echo "   hard violation after chaos"; bad=$((bad+1)); }
+for _ in $(seq 1 20); do bin/storectl -u admin -P admin123 RECONCILE >/dev/null 2>&1 && break; sleep 0.5; done
 
 echo "== 4. deterministic lock-recovery fault injection"
 bin/test_robust || bad=$((bad+1))

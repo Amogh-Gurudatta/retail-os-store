@@ -230,8 +230,8 @@ static void tab_system(void)
         for (int i = 0; i < rep.nrows; i++) {
             const char *q = rep.rows[i];
             if (!strcmp(fld(q, "kind"), "summary")) {
-                printf("</tbody></table><p><b>%lld violation(s)</b>, %lld unit(s) in flight.</p>", fldi(q, "violations"),
-                       fldi(q, "inflight_units"));
+                printf("</tbody></table><p><b>%lld violation(s)</b>, %lld unit(s) in flight%s.</p>", fldi(q, "violations"),
+                       fldi(q, "inflight_units"), fldi(q, "leaked_units") ? ", stranded reservations present (use Reconcile)" : "");
                 break;
             }
             printf("<tr><td>");
