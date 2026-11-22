@@ -1,0 +1,6 @@
+build/
+bin/
+run/
+data/
+*.o
+*.log
