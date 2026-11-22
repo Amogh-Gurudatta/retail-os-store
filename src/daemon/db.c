@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <mysqld_error.h>
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

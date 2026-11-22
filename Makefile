@@ -1,10 +1,15 @@
+# MariaDB Connector/C flags: mariadb_config (Arch, Debian, Fedora, Alpine), then mysql_config, then pkg-config
+DB_CONFIG := $(firstword $(shell command -v mariadb_config mariadb-config mysql_config 2>/dev/null))
+DB_CFLAGS := $(if $(DB_CONFIG),$(shell $(DB_CONFIG) --include),$(shell pkg-config --cflags libmariadb 2>/dev/null))
+DB_LIBS   := $(if $(DB_CONFIG),$(shell $(DB_CONFIG) --libs),$(shell pkg-config --libs libmariadb 2>/dev/null || echo -lmariadb))
+
 CC      ?= gcc
 SAN     ?=
 CFLAGS  ?= -O2 -g -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -pthread -Isrc \
-           $(shell mariadb_config --include 2>/dev/null || echo -I/usr/include/mysql) \
+           $(DB_CFLAGS) \
            $(if $(SAN),-fsanitize=$(SAN) -fno-omit-frame-pointer,)
 LDFLAGS += $(if $(SAN),-fsanitize=$(SAN),)
-LDLIBS  := -lrt -lpthread -lcrypt -lmariadb -lm
+LDLIBS  := -lrt -lpthread -lcrypt $(DB_LIBS) -lm
 
 BUILD := build
 BIN   := bin
@@ -14,7 +19,7 @@ CORE    := $(addprefix $(BUILD)/daemon/,config.o db.o wal.o ledger.o audit.o inv
 CGILIB  := $(BUILD)/cgi/cgi.o
 
 DAEMONS := $(BIN)/stored $(BIN)/payment_worker $(BIN)/fulfilment_worker $(BIN)/gateway
-TOOLS   := $(BIN)/storectl $(BIN)/loadgen $(BIN)/auditor
+TOOLS   := $(BIN)/storectl $(BIN)/loadgen $(BIN)/auditor $(BIN)/test_robust
 CGIS    := $(addprefix $(BIN)/cgi/,login.cgi catalog.cgi cart.cgi checkout.cgi admin.cgi reports.cgi)
 
 all: $(DAEMONS) $(TOOLS) $(CGIS)

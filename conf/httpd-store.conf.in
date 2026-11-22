@@ -10,18 +10,18 @@ LogLevel warn
 LogFormat "%h %l %u %t \"%r\" %>s %b" common
 CustomLog "@ROOT@/run/httpd-access.log" common
 
-LoadModule mpm_prefork_module /usr/lib/httpd/modules/mod_mpm_prefork.so
-LoadModule authz_core_module  /usr/lib/httpd/modules/mod_authz_core.so
-LoadModule unixd_module       /usr/lib/httpd/modules/mod_unixd.so
-LoadModule log_config_module  /usr/lib/httpd/modules/mod_log_config.so
-LoadModule mime_module        /usr/lib/httpd/modules/mod_mime.so
-LoadModule dir_module         /usr/lib/httpd/modules/mod_dir.so
-LoadModule alias_module       /usr/lib/httpd/modules/mod_alias.so
-LoadModule env_module         /usr/lib/httpd/modules/mod_env.so
-LoadModule headers_module     /usr/lib/httpd/modules/mod_headers.so
-LoadModule cgi_module         /usr/lib/httpd/modules/mod_cgi.so
+LoadModule mpm_prefork_module @MODDIR@/mod_mpm_prefork.so
+LoadModule authz_core_module  @MODDIR@/mod_authz_core.so
+LoadModule unixd_module       @MODDIR@/mod_unixd.so
+LoadModule log_config_module  @MODDIR@/mod_log_config.so
+LoadModule mime_module        @MODDIR@/mod_mime.so
+LoadModule dir_module         @MODDIR@/mod_dir.so
+LoadModule alias_module       @MODDIR@/mod_alias.so
+LoadModule env_module         @MODDIR@/mod_env.so
+LoadModule headers_module     @MODDIR@/mod_headers.so
+LoadModule cgi_module         @MODDIR@/mod_cgi.so
 
-TypesConfig /etc/httpd/conf/mime.types
+TypesConfig @MIME@
 
 StartServers 3
 MinSpareServers 3

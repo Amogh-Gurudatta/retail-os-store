@@ -14,6 +14,7 @@ What makes it more than a CRUD shop:
 ```
 sudo pacman -S base-devel apache mariadb mariadb-libs libxcrypt
 ```
+
 Linux 3.15+ (OFD locks), gcc, make. Nothing is installed system-wide beyond those packages: the database and Apache run as your user under `run/`.
 
 ## Install and run
@@ -24,6 +25,7 @@ scripts/db.sh init         # private MariaDB under run/, schema + demo data
 scripts/stored.sh start    # the store daemon
 scripts/apache.sh start    # web front end on http://127.0.0.1:8080
 ```
+
 Stop with `scripts/apache.sh stop`, `scripts/stored.sh stop`, `scripts/db.sh stop`. Reset to a clean demo state (daemon stopped): `scripts/db.sh reset`.
 
 Demo accounts: `admin/admin123` (admin), `staff/staff123` (staff), `alice/alice123` and `bob/bob123` (customers). Anyone can also register as a customer.
@@ -31,7 +33,7 @@ Demo accounts: `admin/admin123` (admin), `staff/staff123` (staff), `alice/alice1
 ## User manual
 
 | Role | Can do |
-|---|---|
+| --- | --- |
 | Guest | browse and search the catalogue, register, log in |
 | Customer | everything above, plus cart (reserves stock for 5 minutes), checkout, order history, live order tracking |
 | Staff | restock or write off stock, see all orders, mark shipped orders delivered, reports and CSV export |
@@ -53,6 +55,7 @@ tests/stress.sh         randomised flash sales, CPU starvation, kill -9 chaos, l
 bin/loadgen -n 1000 -S 50     your own flash sale
 bin/auditor                   invariant audit of the whole store
 ```
+
 The suite also passes under AddressSanitizer and UBSan: `make clean && make SAN=address`.
 
 ## Layout
