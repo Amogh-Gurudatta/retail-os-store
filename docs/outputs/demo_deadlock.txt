@@ -1,0 +1,7 @@
+
+== SAFE mode: products are locked in ascending id order
+lock timeouts (deadlock suspected) during safe rounds: 0
+
+== UNSAFE mode: products are locked in cart order (alice 3,4 / bob 4,3)
+lock timeouts (deadlock suspected) during unsafe rounds: 4
+(each timeout is a request that waited 2s on a lock cycle and was aborted)

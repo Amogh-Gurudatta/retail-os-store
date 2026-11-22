@@ -1,0 +1,75 @@
+
+protocol and authentication
+  pass  PING answers
+  pass  unknown operation rejected
+  pass  wrong password rejected
+  pass  registration creates a customer
+  pass  duplicate username rejected
+  pass  weak password rejected
+  pass  new customer can log in
+  pass  forged token is a guest
+  pass  SQL metacharacters are inert
+
+role-based authorization
+  pass  guest may browse
+  pass  guest cannot add to cart
+  pass  customer cannot read stats
+  pass  customer cannot add products
+  pass  customer cannot list all orders
+  pass  staff can list all orders
+  pass  staff can restock
+  pass  staff cannot manage users
+  pass  staff cannot add products
+  pass  admin can list users
+  pass  admin cannot demote themselves
+  pass  denials are audited
+
+reservations (cart holds)
+  pass  reserve 5 units
+  pass  availability drops by the reservation
+  pass  cannot reserve more than is available
+  pass  bob cannot see alice's cart
+  pass  removing the item releases the reservation
+  pass  expired hold is released by the reaper
+
+checkout and idempotency
+  pass  empty cart cannot check out
+  pass  repeated idempotency key returns the same order (1)
+  pass  order flows PLACED -> PAID -> PACKED -> SHIPPED
+  pass  order history has every step
+  pass  other customers cannot read the order
+  pass  staff can mark an order delivered
+  pass  customers cannot mark delivered
+
+payment saga: decline releases the stock
+  pass  declined payment cancels the order
+  pass  compensation: reserved stock was released
+
+payment saga: lost responses never double charge
+  pass  each order charged at most once despite retries
+
+concurrency and consistency (flash sale)
+  pass  300 clients / 30 units: no oversell, no dirty reads
+  pass  exactly 30 units sold
+  pass  with locking disabled the race is detected (oversell/lost update)
+
+file locking
+  pass  8 concurrent exports produce identical, untorn files
+  pass  report download goes through the daemon
+  pass  path traversal in report name refused
+  pass  second daemon refused by the pidfile lock
+
+process supervision and signals
+  pass  service survives a worker being killed
+  pass  master respawned the dead worker
+  pass  SIGHUP reloads configuration into shared memory
+  pass  SIGUSR1 dumps statistics
+
+whole-store audit
+  pass  no unexpected violations outside the deliberate unsafe runs
+
+crash recovery (kill -9)
+  pass  audit passes after kill -9 and recovery
+  pass  no double charges after recovery
+
+51 passed, 0 failed

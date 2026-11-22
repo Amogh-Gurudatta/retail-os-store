@@ -1,0 +1,38 @@
+
+== Guest (not logged in)
+guest     LIST_PRODUCTS    -> id=10  sku=BK-003  name=Advanced Programming in the UNIX Environment  category=books  pric
+guest     CART_ADD         -> ERR 401 please log in
+guest     STATS            -> ERR 401 please log in
+
+== Customer alice
+customer  CART_VIEW        -> OK
+customer  ALL_ORDERS       -> ERR 403 your role is not allowed to do that
+customer  PRODUCT_ADD      -> ERR 403 your role is not allowed to do that
+customer  STATS            -> ERR 403 your role is not allowed to do that
+
+== Ownership check: alice reads bob's order
+bob placed order 1
+alice     ORDER_DETAIL     -> ERR 403 that order belongs to another customer
+bob       ORDER_DETAIL     -> kind=order  id=1  status=PLACED  total_cents=79900  pay_txn=  cancel_reason=  created_at=2
+
+== Staff
+staff     ALL_ORDERS       -> id=1  status=PLACED  total_cents=79900  created_at=2026-11-22 23:10:04  username=bob  
+staff     STOCK_ADJUST     -> stock=125  
+staff     PRODUCT_ADD      -> ERR 403 your role is not allowed to do that
+staff     USERS_LIST       -> ERR 403 your role is not allowed to do that
+staff     STATS            -> ERR 403 your role is not allowed to do that
+
+== Admin
+admin     USERS_LIST       -> id=1  username=admin  role=admin  full_name=Store Admin  email=admin@store.local  created_
+admin     STATS            -> requests=33  errors=1  denied=9  logins=15  login_failures=0  reserve_ok=1  reserve_fail=0
+admin     USER_SET_ROLE    -> ERR 409 you cannot change your own role
+
+== Every denial lands in the audit trail
+line=2026-11-22 23:10:04 | guest      | DENIED         | STATS as guest  
+line=2026-11-22 23:10:04 | alice      | DENIED         | ALL_ORDERS as customer  
+line=2026-11-22 23:10:04 | alice      | DENIED         | PRODUCT_ADD as customer  
+line=2026-11-22 23:10:04 | alice      | DENIED         | STATS as customer  
+line=2026-11-22 23:10:04 | alice      | DENIED         | order 1 belongs to another customer  
+line=2026-11-22 23:10:04 | staff      | DENIED         | PRODUCT_ADD as staff  
+line=2026-11-22 23:10:04 | staff      | DENIED         | USERS_LIST as staff  
+line=2026-11-22 23:10:04 | staff      | DENIED         | STATS as staff  

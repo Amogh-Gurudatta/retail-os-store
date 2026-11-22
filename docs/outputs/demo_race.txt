@@ -1,0 +1,30 @@
+
+== SAFE: process-shared robust mutexes + seqlock reads
+================ flash sale result ================
+clients attempted        : 500
+reservations granted     : 50   (denied: 450, errors: 0)
+orders placed            : 50
+units available at start : 50   -> max sellable orders: 50
+units sold (paid)        : 50
+stock left in database   : 0   (shm reserved: 0)
+reader polls             : 176040, inconsistent reads: 0
+this product's audit     : ok 
+whole-store violations   : 0   (counts leftovers from earlier unsafe runs)
+verdict                  : PASS - no overselling, no lost updates, no dirty reads
+====================================================
+
+== UNSAFE: locks removed (check-then-act race, torn reads)
+================ flash sale result ================
+clients attempted        : 500
+reservations granted     : 56   (denied: 444, errors: 0)
+orders placed            : 56
+units available at start : 50   -> max sellable orders: 50
+units sold (paid)        : 56
+stock left in database   : -6   (shm reserved: 0)
+reader polls             : 189029, inconsistent reads: 156
+this product's audit     : VIOLATION negative-stock(oversold) 
+whole-store violations   : 1   (counts leftovers from earlier unsafe runs)
+verdict                  : FAIL - consistency violated
+====================================================
+
+Leftover unsafe-run products show up in the audit; reset with: scripts/stored.sh stop && scripts/db.sh reset

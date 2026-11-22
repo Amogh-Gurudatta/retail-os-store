@@ -1,0 +1,15 @@
+== 1. start a flash sale with a slow, flaky payment gateway
+== 2. wait until many orders are in flight
+   orders placed=250 paid=21 (so 229 are mid-pipeline)
+== 3. kill -9 the daemon master (no chance to clean up)
+   surviving daemon processes: 0 (children exit via PDEATHSIG)
+   journal records written so far: 70
+== 4. restart: the daemon replays the journal and reconciles with the gateway ledger
+23:10:23.314 WARN  [stored:464192] recovery: order 91 was charged (TXca9e368bb43a) but not recorded -> mark paid rc=1
+23:10:23.318 WARN  [stored:464192] recovery: order 111 was charged (TX7f4db1378e6a) but not recorded -> mark paid rc=1
+23:10:23.321 INFO  [stored:464192] recovery complete: 2 in-flight payments resolved
+== 5. let the pipeline drain, then audit
+13   FLASH-1795369220        64       300     236       0         64            0      0  ok 
+
+AUDIT PASSED: 0 violation(s), 0 unit(s) still in flight
+== double charges in the gateway ledger (should be 0): 0
