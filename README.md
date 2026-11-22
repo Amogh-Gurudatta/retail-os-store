@@ -9,13 +9,53 @@ What makes it more than a CRUD shop:
 - **Crash recovery.** `kill -9` the daemon mid-payment; on restart it reconciles with the gateway's ledger and the audit still passes.
 - **A switchable "unsafe mode"** that removes the locking so each concurrency failure can be seen, not just described.
 
-## Requirements (Arch / CachyOS)
+## Requirements
+
+**Platform: Linux.** The daemon uses Linux-specific features (open-file-description locks, `PR_SET_PDEATHSIG`, POSIX message queues, robust process-shared mutexes, `accept4`, `getrandom`), so it needs a Linux kernel 3.15 or newer, glibc or musl, and a C11 compiler.
+
+You need: a C toolchain (`gcc`, `make`), the MariaDB client library headers (Connector/C) and `libcrypt` headers, a MariaDB server, Apache 2.4 with `mod_cgi`, and `curl`, `procps` (`pgrep`), `util-linux` and `gawk` for the scripts and tests. The database and Apache run as your own user under `run/`, so nothing is configured system-wide beyond installing the packages.
+
+### Tested distributions
+
+| Distribution | Install packages | Status |
+|---|---|---|
+| Arch / CachyOS / Manjaro | `sudo pacman -S base-devel apache mariadb mariadb-libs libxcrypt` | native; 50 checks + stress + sanitizers |
+| Debian 12 | `sudo apt install build-essential pkg-config libmariadb-dev libcrypt-dev mariadb-server apache2 procps curl gawk` | container; 50 checks + Apache login |
+| Ubuntu 24.04 | same as Debian | container; 50 checks + Apache login |
+| Fedora 42 | `sudo dnf install gcc make pkgconf-pkg-config mariadb-connector-c-devel libxcrypt-devel mariadb-server httpd procps-ng curl gawk` | container; 50 checks + Apache login |
+| Alpine 3.21 (musl) | `apk add build-base linux-headers pkgconf mariadb-connector-c-dev mariadb mariadb-client apache2 bash procps coreutils curl util-linux gawk` | container; 50 checks + Apache login |
+
+"Container" means built and tested inside a clean image as an unprivileged user with `tests/distro_test.sh <image>` (needs Docker on the host). Containers share the host kernel, so older kernels were not exercised.
+
+The scripts adapt to the distro: they look for `httpd` or `apache2`, `mariadbd` or `mysqld`, find Apache's module directory and `mime.types`, and load only the modules the distro ships as shared objects (Debian builds some in).
+
+### Other Linux distributions (not tested)
+
+These should work with the same components; package names are the part most likely to differ.
+
+| Distribution | Likely packages |
+|---|---|
+| openSUSE | `gcc make pkg-config libmariadb-devel libxcrypt-devel mariadb apache2 procps curl gawk` |
+| RHEL, Rocky, AlmaLinux | `dnf` packages as for Fedora (the MariaDB and Apache packages are in AppStream) |
+| Gentoo, Void, NixOS and others | MariaDB Connector/C with headers, MariaDB server, Apache httpd with `mod_cgi`, libxcrypt |
+
+Things to watch on distributions with mandatory access control: Ubuntu's AppArmor profile for `mariadbd` or SELinux on RHEL-family systems may block a MariaDB instance whose data directory is in your home folder; switch the profile to complain mode or point `scripts/db.sh` at an allowed path.
+
+### macOS, Windows and the BSDs
+
+| OS | Native? | How to run it |
+|---|---|---|
+| macOS | No. macOS lacks POSIX message queues, robust and process-shared mutexes, open-file-description locks and `PR_SET_PDEATHSIG`. | Run the Docker image below (Docker Desktop), or a Linux VM (Lima, UTM, Multipass) |
+| Windows | No. | Docker Desktop, or WSL2 with any distribution above (keep the project inside the Linux filesystem, not under `/mnt/c`). Not tested. |
+| FreeBSD, OpenBSD, NetBSD | No. These need a port (different process-death, file-lock and queue APIs). | Linux VM or Docker |
+
+**Docker (any host that runs Linux containers):**
 
 ```
-sudo pacman -S base-devel apache mariadb mariadb-libs libxcrypt
+docker build -t retail-os-store .
+docker run --rm -p 8080:8080 retail-os-store     # then open http://localhost:8080
 ```
-
-Linux 3.15+ (OFD locks), gcc, make. Nothing is installed system-wide beyond those packages: the database and Apache run as your user under `run/`.
+The container runs MariaDB, the daemon and Apache together as an unprivileged user and shuts down cleanly on `docker stop`. The image was built and checked on a Linux host (catalogue, login, audit); Docker Desktop on macOS or Windows uses the same Linux image inside a VM.
 
 ## Install and run
 

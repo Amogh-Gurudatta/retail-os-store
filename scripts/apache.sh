@@ -14,12 +14,17 @@ MODDIR=""; for d in /usr/lib/httpd/modules /usr/lib64/httpd/modules /usr/lib/apa
 MIME=""; for f in /etc/httpd/conf/mime.types /etc/apache2/mime.types /etc/mime.types /etc/httpd/mime.types; do
   [ -f "$f" ] && MIME=$f && break; done
 [ -n "$MIME" ] || { echo "mime.types not found" >&2; exit 1; }
+# load each needed module as a shared object when the distro ships one; otherwise it is built in
+LOADMODULES=""
+for m in mpm_prefork authz_core unixd log_config mime dir alias env headers cgi; do
+  [ -f "$MODDIR/mod_$m.so" ] && LOADMODULES="${LOADMODULES}LoadModule ${m}_module $MODDIR/mod_$m.so\n"
+done
 alive() { [ -f "$PIDF" ] && kill -0 "$(cat $PIDF)" 2>/dev/null; }
 case "${1:-}" in
   start)
     alive && { echo "apache already running (pid $(cat $PIDF))"; exit 0; }
     mkdir -p run
-    sed -e "s|@ROOT@|$ROOT|g" -e "s|@MODDIR@|$MODDIR|g" -e "s|@MIME@|$MIME|g" conf/httpd-store.conf.in > "$CONF"
+    sed -e "s|@ROOT@|$ROOT|g" -e "s|@MODDIR@|$MODDIR|g" -e "s|@MIME@|$MIME|g" -e "s|@LOADMODULES@|$LOADMODULES|" -e "s|@LISTEN@|${STORE_LISTEN:-127.0.0.1:8080}|g" conf/httpd-store.conf.in > "$CONF"
     "$HTTPD" -f "$ROOT/$CONF" -k start
     for _ in $(seq 1 30); do alive && { echo "apache up: http://127.0.0.1:8080/"; exit 0; }; sleep 0.2; done
     echo "apache failed to start, see run/httpd-error.log" >&2; tail -5 run/httpd-error.log >&2; exit 1 ;;
