@@ -255,6 +255,12 @@ int main(int argc, char **argv)
     }
     reply_free(&rep);
 
+    /* take the one-off product off the shelf (soft delete keeps it in the audit) */
+    char pb[16];
+    snprintf(pb, sizeof pb, "%d", g_pid_product);
+    if (client_call(admin, &rep, "PRODUCT_DELETE", "token", atok, "id", pb, NULL) == 0)
+        reply_free(&rep);
+
     /* put the gateway back the way it was */
     char b[24];
     long long olds[3] = { old_fail, old_tmo, old_delay };

@@ -54,7 +54,7 @@ int main(int argc, char **argv)
     reply_t rep;
     if (user) {
         if (client_call(fd, &rep, "LOGIN", "username", user, "password", pass ? pass : "", NULL) != 0 || !rep.ok) {
-            fprintf(stderr, "login failed: %s\n", rep.msg);
+            fprintf(stderr, "ERR %d %s (login)\n", rep.code, rep.msg);
             return 1;
         }
         row_get(rep.rows[0], "token", tok, sizeof tok);
@@ -87,6 +87,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "ERR %d %s\n", rep.code, rep.msg);
         return 1;
     }
+    if (rep.nrows == 0)
+        printf("OK\n");
     for (int r = 0; r < rep.nrows; r++)
         print_row(rep.rows[r]);
     reply_free(&rep);
