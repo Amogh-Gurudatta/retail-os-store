@@ -1,6 +1,15 @@
 # Online Retail Store Management System
 
 [![CI](https://github.com/Amogh-Gurudatta/retail-os-store/actions/workflows/ci.yml/badge.svg)](https://github.com/Amogh-Gurudatta/retail-os-store/actions/workflows/ci.yml)
+![Language: C11](https://img.shields.io/badge/language-C11-00599C?logo=c&logoColor=white)
+![Platform: Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
+![Database: MariaDB](https://img.shields.io/badge/database-MariaDB-003545?logo=mariadb&logoColor=white)
+![Web server: Apache](https://img.shields.io/badge/web%20server-Apache%202.4-D22128?logo=apache&logoColor=white)
+![Docker](https://img.shields.io/badge/docker-supported-2496ED?logo=docker&logoColor=white)
+![Tested on: Arch, Debian, Ubuntu, Fedora, Alpine](https://img.shields.io/badge/tested%20on-Arch%20%7C%20Debian%20%7C%20Ubuntu%20%7C%20Fedora%20%7C%20Alpine-informational)
+![Sanitizers: ASan, UBSan](https://img.shields.io/badge/sanitizers-ASan%20%7C%20UBSan%20clean-brightgreen)
+![Last commit](https://img.shields.io/github/last-commit/Amogh-Gurudatta/retail-os-store)
+![Repo size](https://img.shields.io/github/repo-size/Amogh-Gurudatta/retail-os-store)
 
 A retail store written in C on Linux with MariaDB (MySQL-compatible) and Apache. It manages inventory, customers, orders, payments and reports, and is built around a multi-process daemon that demonstrates the operating-systems concepts of the lab: role-based authorization, file locking, concurrency control, data consistency, sockets and inter-process communication.
 
