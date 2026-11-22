@@ -1,0 +1,54 @@
+# Apache configuration template. scripts/apache.sh substitutes @ROOT@ and writes run/httpd.conf.
+# Apache runs unprivileged on a high port; the CGI programs talk to stored over its UNIX socket.
+
+ServerRoot "/usr"
+ServerName localhost
+Listen 127.0.0.1:8080
+PidFile "@ROOT@/run/httpd.pid"
+ErrorLog "@ROOT@/run/httpd-error.log"
+LogLevel warn
+LogFormat "%h %l %u %t \"%r\" %>s %b" common
+CustomLog "@ROOT@/run/httpd-access.log" common
+
+LoadModule mpm_prefork_module /usr/lib/httpd/modules/mod_mpm_prefork.so
+LoadModule authz_core_module  /usr/lib/httpd/modules/mod_authz_core.so
+LoadModule unixd_module       /usr/lib/httpd/modules/mod_unixd.so
+LoadModule log_config_module  /usr/lib/httpd/modules/mod_log_config.so
+LoadModule mime_module        /usr/lib/httpd/modules/mod_mime.so
+LoadModule dir_module         /usr/lib/httpd/modules/mod_dir.so
+LoadModule alias_module       /usr/lib/httpd/modules/mod_alias.so
+LoadModule env_module         /usr/lib/httpd/modules/mod_env.so
+LoadModule headers_module     /usr/lib/httpd/modules/mod_headers.so
+LoadModule cgi_module         /usr/lib/httpd/modules/mod_cgi.so
+
+TypesConfig /etc/httpd/conf/mime.types
+
+StartServers 3
+MinSpareServers 3
+MaxSpareServers 8
+MaxRequestWorkers 64
+
+DocumentRoot "@ROOT@/www"
+DirectoryIndex index.html
+
+<Directory />
+    AllowOverride None
+    Require all denied
+</Directory>
+
+<Directory "@ROOT@/www">
+    Options None
+    Require all granted
+</Directory>
+
+ScriptAlias /cgi-bin/ "@ROOT@/bin/cgi/"
+<Directory "@ROOT@/bin/cgi">
+    Options +ExecCGI
+    SetHandler cgi-script
+    Require all granted
+</Directory>
+
+SetEnv STORE_SOCK "@ROOT@/run/stored.sock"
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "DENY"
+Header always set Referrer-Policy "same-origin"
