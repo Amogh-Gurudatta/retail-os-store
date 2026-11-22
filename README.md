@@ -1,5 +1,7 @@
 # Online Retail Store Management System
 
+[![CI](https://github.com/Amogh-Gurudatta/retail-os-store/actions/workflows/ci.yml/badge.svg)](https://github.com/Amogh-Gurudatta/retail-os-store/actions/workflows/ci.yml)
+
 A retail store written in C on Linux with MariaDB (MySQL-compatible) and Apache. It manages inventory, customers, orders, payments and reports, and is built around a multi-process daemon that demonstrates the operating-systems concepts of the lab: role-based authorization, file locking, concurrency control, data consistency, sockets and inter-process communication.
 
 What makes it more than a CRUD shop:

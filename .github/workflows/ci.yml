@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEPS: build-essential pkg-config libmariadb-dev libcrypt-dev mariadb-server apache2 procps curl gawk util-linux
+
+jobs:
+  build-and-test:
+    name: Build and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $DEPS
+      - name: Build (warnings are errors)
+        run: |
+          make -j"$(nproc)" 2>&1 | tee build.log
+          ! grep -Ei "warning|error" build.log
+      - name: Database
+        run: scripts/db.sh init
+      - name: Integration tests, including kill -9 crash recovery
+        run: tests/run_tests.sh --full
+      - name: Web layer through Apache
+        run: |
+          scripts/db.sh start
+          scripts/stored.sh start
+          scripts/apache.sh start
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cgi-bin/catalog.cgi)" = 200
+          curl -s -c jar -o /dev/null -d 'action=login&username=alice&password=alice123' http://127.0.0.1:8080/cgi-bin/login.cgi
+          curl -s -b jar http://127.0.0.1:8080/cgi-bin/catalog.cgi | grep -q 'customer</span> alice'
+          scripts/apache.sh stop; scripts/stored.sh stop
+      - name: Logs on failure
+        if: failure()
+        run: |
+          tail -n 60 run/stored.log run/httpd-error.log run/mysqld.log 2>/dev/null || true
+          tail -n 30 data/audit.log 2>/dev/null || true
+
+  sanitizers:
+    name: ${{ matrix.san }} sanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        san: [address, undefined]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $DEPS
+      - name: Build with -fsanitize=${{ matrix.san }}
+        run: make -j"$(nproc)" SAN=${{ matrix.san }}
+      - name: Database
+        run: scripts/db.sh init
+      - name: Integration tests under the sanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: tests/run_tests.sh
+      - name: Fail if a sanitizer reported anything
+        run: "! grep -hE 'AddressSanitizer|runtime error' run/stored.log"
+
+  stress:
+    name: Concurrency stress and fault injection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $DEPS
+      - run: make -j"$(nproc)"
+      - run: scripts/db.sh init && scripts/stored.sh start
+      - name: Randomised flash sales, CPU starvation, kill -9 chaos
+        run: tests/stress.sh 8
+      - name: Logs on failure
+        if: failure()
+        run: tail -n 60 run/stored.log || true
+
+  distros:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "fedora:42", "alpine:3.21"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test in a clean ${{ matrix.image }} container
+        run: |
+          tests/distro_test.sh ${{ matrix.image }} | tee out.txt
+          grep -q ' 0 failed' out.txt
+          grep -q 'apache login:     HTTP 303' out.txt
+
+  docker-image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t retail-os-store .
+      - name: Run it and check the site and the audit
+        run: |
+          docker run -d --name store -p 8080:8080 retail-os-store
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8080/cgi-bin/catalog.cgi && break; sleep 1; done
+          curl -sf -o /dev/null http://127.0.0.1:8080/cgi-bin/catalog.cgi
+          docker exec store bin/auditor | tail -1 | grep -q 'AUDIT PASSED'
+          docker stop -t 20 store
+          test "$(docker inspect store --format '{{.State.ExitCode}}')" = 0
+      - name: Logs on failure
+        if: failure()
+        run: docker logs store | tail -n 60
