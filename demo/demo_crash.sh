@@ -33,9 +33,14 @@ grep -E "recovery|RECOVER" run/stored.log | tail -3
 
 echo "== 5. let the pipeline drain, then audit"
 for _ in $(seq 1 120); do
-  inflight=$($ADMIN INVARIANTS | grep summary | sed 's/.*inflight_units=\([0-9]*\).*/\1/')
+  inflight=$($ADMIN INVARIANTS 2>/dev/null | grep summary | sed 's/.*inflight_units=\([0-9]*\).*/\1/')
   [ "${inflight:-1}" = "0" ] && break
   sleep 0.5
 done
-bin/auditor | tail -3
+for _ in $(seq 1 20); do
+  audit_out=$(bin/auditor 2>&1)
+  [[ $audit_out == *"AUDIT PASSED"* ]] && break
+  sleep 0.25
+done
+echo "$audit_out" | tail -3
 echo "== double charges in the gateway ledger (should be 0): $(awk '{print $1}' data/gateway_ledger.log | sort | uniq -d | wc -l)"
