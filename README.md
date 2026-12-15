@@ -37,11 +37,14 @@ It is a complete store (catalogue, carts, checkout, payments, fulfilment, report
 ### With Docker (any OS)
 
 ```sh
-docker build -t retail-os-store .
-docker run --rm -p 8080:8080 retail-os-store
+docker compose up --build
 ```
 
-Open <http://localhost:8080>.
+Open <http://localhost:8080>. Press `Ctrl+C` to stop the service; run
+`docker compose down` to remove its container.
+If port 8080 is already in use, run
+`STORE_HTTP_PORT=18080 docker compose up --build` and open
+<http://localhost:18080>.
 
 ### On Linux
 
@@ -211,6 +214,8 @@ tests/         integration, stress and fault-injection tests        docs/    des
 
 | Document | What it covers |
 |---|---|
+| [docs/PROJECT_REPORT.pdf](docs/PROJECT_REPORT.pdf) | Compiled project report |
+| [docs/PROJECT_REPORT.tex](docs/PROJECT_REPORT.tex) | LaTeX source for the project report |
 | [docs/DESIGN.md](docs/DESIGN.md) | Architecture, the life of an order, lock hierarchy, and every design decision with its rejected alternatives |
 | [docs/CONCEPTS.md](docs/CONCEPTS.md) | Where each operating-system mechanism is used, with file and function references |
 | [docs/REPORT.md](docs/REPORT.md) | Project report: requirements, implementation, results and the bugs found along the way |

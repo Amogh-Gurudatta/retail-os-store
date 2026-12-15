@@ -1,5 +1,8 @@
 # Project Report: Online Retail Store Management System using Linux Systems Programming
 
+**Student:** Amogh Gurudatta  
+**Roll No.:** BC2025007  
+
 EGC 301P Operating Systems Lab, mini project. Stack: C, Linux, MariaDB (MySQL-compatible), Apache httpd.
 
 ## 1. Problem statement
@@ -50,7 +53,7 @@ Full code pointers are in [CONCEPTS.md](CONCEPTS.md).
 
 ## 5. Output and screenshots
 
-Screenshots in [screenshots/](screenshots/): catalogue, cart, order tracking, admin inventory, admin orders, reports, system/consistency audit, and the access-denied view for a customer. Terminal output in [outputs/](outputs/): RBAC demo, race demo, deadlock demo, crash-recovery demo, and the full test run (50+ checks passing, also clean under AddressSanitizer and UBSan), plus the stress and fault-injection run in `tests/stress.sh`.
+Screenshots in [screenshots/](screenshots/): catalogue, cart, order tracking, admin inventory, admin orders, reports, system/consistency audit, and the access-denied view for a customer. Terminal output in [outputs/](outputs/): RBAC demo, race demo, deadlock demo, crash-recovery demo, and the full test run, plus the stress and fault-injection run in `tests/stress.sh`. The validation run completed 54 checks with no failures.
 
 ## 6. Challenges faced and how they were solved
 

@@ -1,0 +1,5 @@
+services:
+  retail-store:
+    build: .
+    ports:
+      - "${STORE_HTTP_PORT:-8080}:8080"
